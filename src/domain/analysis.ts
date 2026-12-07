@@ -1,7 +1,10 @@
-import type { Finding, Item, Parameters, PlotBlock, PlotPath, Result } from '../core/types'
+import type { Finding, InputValue, Parameters, PlotBlock, PlotPath, Result, SelectionSummary } from '../core/types'
 
-type Sample = { item: Item; axis: number; glare: number; diffuse: number; leak: number; pass: number }
-type Frame = { angle: number; glareWorst: number; exposure: number; passed: boolean; rows: { sample: Sample; ratio: number; ev: number }[] }
+/** 计算所需的最小测值结构：实时记录 Item 与签发冻结副本 SampleMeasurement 都满足 */
+export type MeasuredRecord = { id: string; name: string; values: Record<string, InputValue> }
+type Sample = { item: MeasuredRecord; axis: number; glare: number; diffuse: number; leak: number; pass: number }
+type FrameRow = { sample: Sample; ratio: number; ev: number }
+export type Frame = { angle: number; glareWorst: number; exposure: number; passed: boolean; rows: FrameRow[] }
 const epsilon = 1e-8
 
 function model(samples: Sample[], angle: number, glareLimit: number, evLimit: number): Frame {
@@ -16,27 +19,7 @@ function model(samples: Sample[], angle: number, glareLimit: number, evLimit: nu
   return { angle, glareWorst, exposure, passed, rows }
 }
 
-function responseChart(samples: Sample[], chosen: Frame, glareLimit: number): Result['plot']['layout'] {
-  const series = Array.from({ length: 181 }, (_, index) => model(samples, index, glareLimit, Infinity).glareWorst)
-  const max = Math.max(1, glareLimit, ...series)
-  const y = (value: number) => 100 - 88 * value / max
-  const path: PlotPath = { points: series.map((value, angle) => [angle, y(value)]), tone: 'good' }
-  const blocks: PlotBlock[] = [{ x: Math.min(179, chosen.angle), y: 0, width: 1, height: 100, tone: chosen.passed ? 'good' : 'warn' }]
-  return { width: 180, height: 100, blocks, paths: [path, { points: [[0, y(glareLimit)], [180, y(glareLimit)]], tone: 'warn' }] }
-}
-
-export function evaluate(items: Item[], p: Parameters): Result {
-  const start = Number(p.start)
-  const end = Number(p.end)
-  const step = Number(p.step)
-  const glareLimit = Number(p.glareLimit)
-  const evLimit = Number(p.evLimit)
-  const plot: Result['plot'] = { title: '扫描角与最差样件的残余反光', unit: '%', variant: 'line', marks: [] }
-  if (!(Number.isFinite(start + end + step + glareLimit + evLimit) && start >= 0 && start <= end && end <= 180
-    && step > 0 && step >= 1 && glareLimit > 0 && evLimit >= 0)) {
-    return { headline: '请核对选档范围', summary: '扫描角介于 0–180°、步长至少为 1°，反光门槛为正且曝光预算非负。', metrics: [], findings: [], plot }
-  }
-
+export function toSamples(items: MeasuredRecord[]): { samples: Sample[]; issues: Finding[] } {
   const samples: Sample[] = []
   const issues: Finding[] = []
   for (const item of items) {
@@ -49,6 +32,60 @@ export function evaluate(items: Item[], p: Parameters): Result {
       issues.push({ id: item.id, title: item.name, detail: '反光可为零，漫反射须为正，漏光底和滤镜通过率需有效。', value: '测项待复核', tone: 'warn' })
     } else samples.push(sample)
   }
+  return { samples, issues }
+}
+
+/** 按交接单载明的固定档位复算一帧（用于复核旧单是否仍达标） */
+export function evaluateAtAngle(items: MeasuredRecord[], p: Parameters, angle: number): Frame | null {
+  const { samples } = toSamples(items)
+  if (!samples.length) return null
+  return model(samples, angle, Number(p.glareLimit), Number(p.evLimit))
+}
+
+function selectionOf(frame: Frame, glareLimit: number, evLimit: number): SelectionSummary {
+  const worst = frame.rows.reduce((a, b) => (b.ratio > a.ratio ? b : a))
+  return {
+    angle: frame.angle,
+    passed: frame.passed,
+    glareWorst: frame.glareWorst,
+    exposure: frame.exposure,
+    glareLimit,
+    evLimit,
+    worstId: worst.sample.item.id,
+    worstName: worst.sample.item.name,
+    rows: frame.rows.map(row => ({
+      id: row.sample.item.id,
+      name: row.sample.item.name,
+      ratio: row.ratio,
+      ev: row.ev,
+      glarePass: row.ratio <= glareLimit + epsilon,
+      evPass: row.ev <= evLimit + epsilon,
+    })),
+  }
+}
+
+function responseChart(samples: Sample[], chosen: Frame, glareLimit: number): Result['plot']['layout'] {
+  const series = Array.from({ length: 181 }, (_, index) => model(samples, index, glareLimit, Infinity).glareWorst)
+  const max = Math.max(1, glareLimit, ...series)
+  const y = (value: number) => 100 - 88 * value / max
+  const path: PlotPath = { points: series.map((value, angle) => [angle, y(value)]), tone: 'good' }
+  const blocks: PlotBlock[] = [{ x: Math.min(179, chosen.angle), y: 0, width: 1, height: 100, tone: chosen.passed ? 'good' : 'warn' }]
+  return { width: 180, height: 100, blocks, paths: [path, { points: [[0, y(glareLimit)], [180, y(glareLimit)]], tone: 'warn' }] }
+}
+
+export function evaluate(items: MeasuredRecord[], p: Parameters): Result {
+  const start = Number(p.start)
+  const end = Number(p.end)
+  const step = Number(p.step)
+  const glareLimit = Number(p.glareLimit)
+  const evLimit = Number(p.evLimit)
+  const plot: Result['plot'] = { title: '扫描角与最差样件的残余反光', unit: '%', variant: 'line', marks: [] }
+  if (!(Number.isFinite(start + end + step + glareLimit + evLimit) && start >= 0 && start <= end && end <= 180
+    && step > 0 && step >= 1 && glareLimit > 0 && evLimit >= 0)) {
+    return { headline: '请核对选档范围', summary: '扫描角介于 0–180°、步长至少为 1°，反光门槛为正且曝光预算非负。', metrics: [], findings: [], plot }
+  }
+
+  const { samples, issues } = toSamples(items)
   if (!samples.length) return { headline: '等待有效样件', summary: '填写偏振轴、两种线性反射测值与滤镜通过率。', metrics: [], findings: issues, plot }
 
   const angles = []
@@ -72,5 +109,6 @@ export function evaluate(items: Item[], p: Parameters): Result {
       tone: ratio <= glareLimit + epsilon && ev <= evLimit + epsilon ? 'good' : 'warn',
     })), ...issues],
     plot: { ...plot, marks: candidates.map(frame => ({ label: frame.angle + '°', value: frame.glareWorst, limit: glareLimit })), layout: responseChart(samples, winner, glareLimit) },
+    selection: selectionOf(winner, glareLimit, evLimit),
   }
 }

@@ -44,3 +44,25 @@
 .comparison-group th, .comparison-group td { padding: .6rem .35rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
 .comparison-group tbody tr { border-top: 1px solid var(--line); }
 .comparison-group .pill { margin-block: .2rem; }
+
+/* 测值修订历史 */
+.row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.revision-hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; padding: 10px 12px; background: var(--panel-strong); border-left: 3px solid var(--accent); }
+.workbench-note { font-size: 13px; margin: 0; }
+.revision-sheet { width: min(100%, 760px); }
+.revision-intro { font-size: 14px; margin: 12px 0 16px; }
+.revision-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.revision-card { border: 1px solid var(--line); background: var(--bg); padding: 14px 16px; }
+.revision-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
+.revision-head strong { font-family: var(--code); font-size: 14px; }
+.revision-head small { color: var(--muted); }
+.revision-diff { width: 100%; border-collapse: collapse; font-size: 13px; }
+.revision-diff th, .revision-diff td { padding: 8px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.revision-diff thead th { background: var(--panel-strong); border-top: 0; }
+.revision-diff .old-value { font-family: var(--code); color: var(--warn); font-weight: 600; white-space: nowrap; }
+.revision-diff .new-value { font-family: var(--code); color: var(--good); font-weight: 600; white-space: nowrap; }
+.revision-snapshot { margin-top: 10px; font-size: 13px; }
+.revision-snapshot summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.revision-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin: 10px 0 0; }
+.revision-values dt { color: var(--muted); font-size: 12px; }
+.revision-values dd { margin: 1px 0 0; font-family: var(--code); font-size: 13px; }

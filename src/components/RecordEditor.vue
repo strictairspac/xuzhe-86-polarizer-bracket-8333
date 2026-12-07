@@ -32,6 +32,7 @@ function finish(message: string) {
         <div class="form-grid compact"><FieldInput v-for="field in fields" :key="field.key" :field="field"
           :value="item.values[field.key] ?? ''" @change="item.values[field.key] = $event" /></div>
         <label class="field"><span>备注</span><textarea v-model="item.note" rows="2" /></label>
+        <p v-if="source.id" class="revision-hint" data-testid="revision-hint">更正任一测值并保存时，系统会自动把更正前的完整测值存入「测值历史」，旧值不会被覆盖丢失。</p>
         <p v-if="error" class="feedback" role="alert">{{ error }}</p>
         <div class="actions action-row"><AppButton primary type="submit">保存记录</AppButton>
           <AppButton v-if="source.id" @click="confirm ? finish(onRemove(item.id)) : (confirm = true)">{{ confirm ? '确认删除' : '删除记录' }}</AppButton>

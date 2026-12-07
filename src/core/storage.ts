@@ -3,12 +3,22 @@ import type { State } from './types'
 
 const key = meta.slug + ':workspace:v1'
 
+function normalizeState(data: unknown): State | undefined {
+  if (!data || typeof data !== 'object') return undefined
+  const raw = data as Record<string, unknown>
+  if (!Array.isArray(raw.items) || !Array.isArray(raw.runs) || !Array.isArray(raw.handoffs)) return undefined
+  if (!['operator', 'reviewer', 'reader'].includes(String(raw.role))) return undefined
+  // 旧版本记录没有测值修订历史，统一补空数组，避免历史面板读取异常
+  const items = (raw.items as Array<Record<string, unknown>>).map(item => ({
+    ...item,
+    revisions: Array.isArray(item.revisions) ? item.revisions : [],
+  }))
+  return { ...(raw as unknown as State), items: items as State['items'] }
+}
+
 export function readState(): State | undefined {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (!data || !Array.isArray(data.items) || !Array.isArray(data.runs) || !Array.isArray(data.handoffs)) return
-    if (!['operator', 'reviewer', 'reader'].includes(data.role)) return
-    return data
+    return normalizeState(JSON.parse(localStorage.getItem(key) ?? 'null'))
   } catch {
     return undefined
   }

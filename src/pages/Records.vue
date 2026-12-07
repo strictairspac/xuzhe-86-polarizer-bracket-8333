@@ -9,18 +9,21 @@ import { useWorkspace, workspace } from '../store'
 import SectionHead from '../components/SectionHead.vue'
 import RecordTable from '../components/RecordTable.vue'
 import RecordEditor from '../components/RecordEditor.vue'
+import RevisionHistory from '../components/RevisionHistory.vue'
 
 const app = useWorkspace()
 const query = ref('')
 const group = ref('')
 const edited = ref<Item>()
+const historyId = ref('')
 const editable = computed(() => app.state.role === 'operator')
 const visible = computed(() => matchingRecords(app.state.items, query.value, group.value))
+const historyRecord = computed(() => app.state.items.find(item => item.id === historyId.value))
 </script>
 
 <template>
   <main>
-    <SectionHead :title="meta.modules[1]" hint="筛选本批资料。演算可直接引用这里的记录。">
+    <SectionHead :title="meta.modules[1]" hint="筛选本批资料。演算可直接引用这里的记录；测值更正会自动留存旧值。">
       <AppButton v-if="editable" primary @click="edited = emptyRecord(fields)">新增记录</AppButton>
     </SectionHead>
     <section class="panel">
@@ -31,8 +34,9 @@ const visible = computed(() => matchingRecords(app.state.items, query.value, gro
         </label>
         <small>{{ visible.length }} / {{ app.state.items.length }} 条</small>
       </div>
-      <RecordTable :items="visible" :fields="fields" :editable="editable" @edit="edited = $event" />
+      <RecordTable :items="visible" :fields="fields" :editable="editable" @edit="edited = $event" @history="historyId = $event.id" />
     </section>
     <RecordEditor v-if="edited && editable" :source="edited" :on-save="workspace.save" :on-remove="workspace.remove" @close="edited = undefined" />
+    <RevisionHistory v-if="historyRecord" :item="historyRecord" @close="historyId = ''" />
   </main>
 </template>
